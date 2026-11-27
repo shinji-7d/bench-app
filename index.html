@@ -249,7 +249,7 @@ const DAYS = [
   {id:'d1', env:'gym',  lb:'水 胸・脚',  sub:'水｜ジム90分　胸・肩・三頭＋脚'},
   {id:'d2', env:'gym',  lb:'木 背中',    sub:'木｜朝30分　背中'},
   {id:'d3', env:'gym',  lb:'土 背中・胸', sub:'土｜ジム90分　胸・背中・脚'},
-  {id:'mA', env:'home', lb:'家① 15分',  sub:'水の夜が目安　肩・二頭・前腕'},
+  {id:'mA', env:'home', lb:'家① 15分',  sub:'月の夜が目安　肩・二頭・前腕'},
   {id:'mD', env:'home', lb:'家② 15分',  sub:'土の夜が目安　家①と同じ'},
   {id:'mC', env:'gym',  lb:'＋予備 上',  sub:'任意｜水か土の代替'},
   {id:'mB', env:'gym',  lb:'＋予備 脚',  sub:'任意｜脚の代替'}
@@ -257,12 +257,15 @@ const DAYS = [
 
 /* 土曜はスミスが混むので、水と土の中身を入れ替える。
    土は W3 から、水は W4 から（W3の水はもう済んでいるため）。
+   さらに水が背中の日になるので、木と連続しないよう月（背中）と木（肩・腕）も入れ替える。
+   こちらは月も木も今週分が済んでいるので両方 W4 から。
    W13は測定週なのでそのまま。 */
-const SWAP_FROM = {d1:4, d3:3};
+const SWAP_TO   = {d1:'d3', d3:'d1', d4:'d2', d2:'d4'};
+const SWAP_FROM = {d1:4, d3:3, d4:4, d2:4};
 function srcDay(w, id){
   const from = SWAP_FROM[id];
   if(!from || w < from || w === 13) return id;
-  return id === 'd1' ? 'd3' : 'd1';
+  return SWAP_TO[id];
 }
 /* 曜日はそのまま、中身の呼び名だけ入れ替えたタブ名/見出しを返す */
 function dayInfo(w, id){
