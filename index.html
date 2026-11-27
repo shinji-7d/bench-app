@@ -255,12 +255,36 @@ const DAYS = [
   {id:'mB', env:'gym',  lb:'＋予備 脚',  sub:'任意｜脚の代替'}
 ];
 
+/* 土曜はスミスが混むので、水と土の中身を入れ替える。
+   土は W3 から、水は W4 から（W3の水はもう済んでいるため）。
+   W13は測定週なのでそのまま。 */
+const SWAP_FROM = {d1:4, d3:3};
+function srcDay(w, id){
+  const from = SWAP_FROM[id];
+  if(!from || w < from || w === 13) return id;
+  return id === 'd1' ? 'd3' : 'd1';
+}
+/* 曜日はそのまま、中身の呼び名だけ入れ替えたタブ名/見出しを返す */
+function dayInfo(w, id){
+  const base = DAYS.find(x => x.id === id);
+  if(!base) return {id, lb:id, sub:''};
+  const src = srcDay(w, id);
+  if(src === id) return base;
+  const o = DAYS.find(x => x.id === src);
+  return Object.assign({}, base, {
+    lb : base.lb.split(' ')[0] + ' ' + o.lb.split(' ').slice(1).join(' '),
+    sub: base.sub.split('｜')[0] + '｜' + o.sub.split('｜').slice(1).join('｜')
+  });
+}
+
 const S = (b,a,min)=>Math.max(min===undefined?2:min, b+a);
 const R = (b,dl)=>dl?Math.min(b,6.5):b;
 
 function buildDay(w, day){
   const p = WK[w], a = p.acc, dl = p.dl;
   if(w===13) return testDay(day);
+  const dup = srcDay(w,'d1')===srcDay(w,'d3') && day==='d3';  // 入れ替え移行週。水で同じ内容を済ませている
+  day = srcDay(w, day);
   const E=[];
   const push=(o)=>E.push(Object.assign({pct:null,unit:RND,note:'',rest:90},o));
 
@@ -285,8 +309,8 @@ function buildDay(w, day){
   /* 水：胸・肩前部・三頭 ＋ 四頭（90分） */
   if(day==='d1'){
     push({n:'ベンチプレス',fin:'keep',fresh:1,s:S(4,a),r:6,rx:8,bo:[8,12],unit:2.5,e1:1,rpe:R(8,dl),rest:150,
-      amrap:[3,7,11].indexOf(w)>=0,
-      imp:[3,7,11].indexOf(w)>=0
+      amrap:[3,7,11].indexOf(w)>=0 && !dup,
+      imp:([3,7,11].indexOf(w)>=0 && !dup)
         ? '★測定週。1set目だけフォームが崩れるまで挙げる'
         : ''});
     push({n:'インクラインDBプレス',s:S(3,a),r:8,rx:12,steps:GYMDB,rpe:R(8,dl),rest:90,
@@ -487,7 +511,9 @@ function envOf(id){ const x=DAYS.find(y=>y.id===id); return (x&&x.env)||'gym'; }
 /* ① 同じ枠（同じ曜日）の過去週。疲労条件が揃うので、判定と初期値はこれを基準にする。
       例：土のサイドレイズは6種目目で必ず落ちる。月の数字と比べても意味がない。 */
 function slotLog(w,d,name){
+  const src = srcDay(w,d);
   for(let ww=w-1; ww>=1; ww--){
+    if(srcDay(ww,d) !== src) continue;   // 入れ替え前で、その週の同じ曜日は別メニューだった
     const l=st.logs[lk(ww,d,name)];
     if(l && l.filter(Boolean).length)
       return {w:ww, d, sets:l, slot:true, t:st.date[`W${ww}|${d}`]||''};
@@ -499,7 +525,7 @@ function recentLog(w,d,name){
   const env = envOf(d);
   const days = DAYS.map(x=>x.id).filter(x=>envOf(x)===env);
   const idx = {}; days.forEach((x,i)=>idx[x]=i);
-  const cands=[];
+  let cands=[];
   for(let ww=w; ww>=1; ww--) for(const dd of days){
     if(ww===w && dd===d) continue;
     const l=st.logs[lk(ww,dd,name)];
@@ -507,6 +533,11 @@ function recentLog(w,d,name){
       cands.push({w:ww, d:dd, sets:l, t:st.date[`W${ww}|${dd}`]||''});
   }
   if(!cands.length) return null;
+  // 同じ種目でも曜日でレンジが違う（例：レッグプレス 10〜15／15〜20）。
+  // 入れ替えをまたぐと枠と中身がズレるので、中身が一致する記録を優先する。
+  const src = srcDay(w,d);
+  const same = cands.filter(c => srcDay(c.w, c.d) === src);
+  if(same.length) cands = same;
   cands.sort((a,b)=>{
     if(a.t && b.t && a.t!==b.t) return a.t<b.t ? 1 : -1;
     if(!!a.t !== !!b.t) return a.t ? -1 : 1;
@@ -537,7 +568,7 @@ function lastLog(w,d,name,ex){
   const e = st.seed && st.seed[seedKey(name, envOf(d))];
   return (e && e.sets && e.sets.length) ? {w:e.label||'前', d:d, sets:e.sets, seed:true} : null;
 }
-function dayLabel(id){ const x=DAYS.find(y=>y.id===id); return x?x.lb:id; }
+function dayLabel(id,w){ const x = (w!=null) ? dayInfo(w,id) : DAYS.find(y=>y.id===id); return x?x.lb:id; }
 
 /* 記録を消す前に、各種目の直近の使用重量だけを抜き出して開始重量として残す。
    種目名は旧プログラムの名前も新しい名前に寄せる。環境（自宅/ジム）ごとに別管理。 */
@@ -672,12 +703,13 @@ function progHint(w,d,ex){
   // fresh種目で、前回が別の曜日だった場合。
   // 同じ枠の通常判定を床にして、換算値がそれを上回るときだけ引き継ぐ（不意の減量を防ぐ）。
   if(ex.fresh && lp.d !== d){
-    const floor = judge(ex, slotLog(w,d,ex.n));
+    const sl = slotLog(w,d,ex.n);
+    const floor = sl ? judge(ex, sl) : null;
     const kg = convZone(ex, lp);
     if(kg!=null && (!floor || kg > floor.kg))
-      return {type:'carry', kg, reps: ex.r, src: dayLabel(lp.d), nextKg: stepUp(ex, kg)};
+      return {type:'carry', kg, reps: ex.r, src: dayLabel(lp.d, lp.w), nextKg: stepUp(ex, kg)};
     if(floor) return floor;
-    if(kg!=null) return {type:'carry', kg, reps: ex.r, src: dayLabel(lp.d), nextKg: stepUp(ex, kg)};
+    if(kg!=null) return {type:'carry', kg, reps: ex.r, src: dayLabel(lp.d, lp.w), nextKg: stepUp(ex, kg)};
     return null;
   }
   return judge(ex, lp);
@@ -736,12 +768,12 @@ function dayDone(w,d){
 function render(){
   const w=st.w, d=st.d, p=WK[w];
   $('wttl').textContent = `W${w}`;
-  const dInfo = DAYS.find(x=>x.id===d);
+  const dInfo = dayInfo(w,d);
   $('wsub').textContent = `${p.lb}　/　${dInfo.sub}${st.date[`W${w}|${d}`]?'　・'+st.date[`W${w}|${d}`]:''}`;
 
   // day tabs
   $('daytabs').innerHTML = DAYS.map(x=>
-    `<button class="dtab ${x.id===d?'on':''}" data-d="${x.id}">${x.lb}${dayDone(w,x.id)?'<i class="dot"></i>':''}</button>`
+    `<button class="dtab ${x.id===d?'on':''}" data-d="${x.id}">${dayInfo(w,x.id).lb}${dayDone(w,x.id)?'<i class="dot"></i>':''}</button>`
   ).join('');
   [...document.querySelectorAll('.dtab')].forEach(b=>b.onclick=()=>{st.d=b.dataset.d;edit={};draft={};save();render();window.scrollTo(0,0);});
 
@@ -791,7 +823,7 @@ function render(){
         </div>
         ${lp?`<div class="prev"><b>${
               lp.seed ? `前回 ${lp.w}` :
-              lp.slot ? `前回 W${lp.w}（同じ枠）` : `前回 W${lp.w}·${dayLabel(lp.d)}`
+              lp.slot ? `前回 W${lp.w}（同じ枠）` : `前回 W${lp.w}·${dayLabel(lp.d, lp.w)}`
             }</b>${lp.seed?'<span style="opacity:.7">（前プログラム）</span>':''}　${
             lp.sets.filter(Boolean).map(s=>`${fmt(s.kg)}×${s.reps}${s.rpe?`<span style="opacity:.6">@${s.rpe}</span>`:''}`).join(' / ')
           }</div>`:''}
