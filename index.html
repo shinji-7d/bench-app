@@ -673,7 +673,16 @@ function convZone(ex, rec){
   const mid = Math.round(((ex.r||1) + (ex.rx||ex.r||1)) / 2);
   return snap(ex, (+t.kg) / pct8(t.reps) * pct8(mid));
 }
-function judge(ex, lp){
+/* 同じ重量で2回続けて下限に届かなかったか。
+   1回落ちただけ（寝不足・前日の酒・体調）で重量を下げると、本来扱える重量を失う。 */
+function missTwice(ex, lp, w, d){
+  if(w==null || d==null) return true;
+  const prev = lastLog(lp.w, lp.d, ex.n, ex);
+  const p1 = prev && prev.sets && prev.sets[0];
+  if(!p1 || !(+p1.kg>0)) return true;                      // 比較対象が無ければ従来どおり下げる
+  return snap(ex, p1.kg) === snap(ex, lp.sets[0].kg) && p1.reps < ex.r;
+}
+function judge(ex, lp, w, d){
   if(!lp || lp.sets.length < ex.s) return null;
   if(!lp.sets.every(s=>s && s.kg>0)) return null;
   if(ex.iso){
@@ -687,7 +696,9 @@ function judge(ex, lp){
       let kg = snap(ex, s1.kg); for(let k=0;k<n;k++) kg = stepUp(ex, kg);
       return {type:'up', kg, reps: ex.r, vol, n};
     }
-    if(s1.reps < ex.r) return {type:'down', kg: stepDown(ex, snap(ex,s1.kg)), reps: ex.r, vol};
+    if(s1.reps < ex.r) return missTwice(ex, lp, w, d)
+      ? {type:'down', kg: stepDown(ex, snap(ex,s1.kg)), reps: ex.r, vol}
+      : {type:'retry', kg: snap(ex, s1.kg), reps: ex.r, vol};
     return {type:'reps', kg: snap(ex, s1.kg), reps: ex.r, vol, nextKg: stepUp(ex, s1.kg)};
   }
   // 多関節：トップセット（1set目）＋バックオフ方式。
@@ -697,7 +708,9 @@ function judge(ex, lp){
   // 判定はレップ数だけで行う。高レップや疲労下でRPEを当てるのは主観が入りすぎる。
   const t1 = lp.sets[0], top = snap(ex, t1.kg);
   if(t1.reps >= ex.rx) return {type:'up', kg: stepUp(ex, top), reps: ex.r};
-  if(t1.reps <  ex.r)  return {type:'down', kg: stepDown(ex, top), reps: ex.r};
+  if(t1.reps <  ex.r)  return missTwice(ex, lp, w, d)
+    ? {type:'down', kg: stepDown(ex, top), reps: ex.r}
+    : {type:'retry', kg: top, reps: ex.r};
   return {type:'reps', kg: top, reps: Math.min(ex.rx, t1.reps+1), nextKg: stepUp(ex, top)};
 }
 function progHint(w,d,ex){
@@ -707,7 +720,7 @@ function progHint(w,d,ex){
   // 同じ枠の通常判定を床にして、換算値がそれを上回るときだけ引き継ぐ（不意の減量を防ぐ）。
   if(ex.fresh && lp.d !== d){
     const sl = slotLog(w,d,ex.n);
-    const floor = sl ? judge(ex, sl) : null;
+    const floor = sl ? judge(ex, sl, w, d) : null;
     const kg = convZone(ex, lp);
     if(kg!=null && (!floor || kg > floor.kg))
       return {type:'carry', kg, reps: ex.r, src: dayLabel(lp.d, lp.w), nextKg: stepUp(ex, kg)};
@@ -715,7 +728,7 @@ function progHint(w,d,ex){
     if(kg!=null) return {type:'carry', kg, reps: ex.r, src: dayLabel(lp.d, lp.w), nextKg: stepUp(ex, kg)};
     return null;
   }
-  return judge(ex, lp);
+  return judge(ex, lp, w, d);
 }
 
 /* ============================================================
@@ -832,7 +845,9 @@ function render(){
           }</div>`:''}
 
         ${hint?`<div class="hint"><button class="hintb" data-hint="${ei}">${
-            hint.type==='carry'
+            hint.type==='retry'
+              ? `<b>${fmt(hint.kg)}kg</b> のまま もう一度（2回続けて${ex.r}回に届かなければ下げる）`
+            : hint.type==='carry'
               ? `${hint.src}の続き → <b>${fmt(hint.kg)}kg × ${hint.reps}回</b>（${ex.rx}回で ${fmt(hint.nextKg)}kg）`
             : hint.type==='down'
               ? `→ <b>${fmt(hint.kg)}kg</b> へ下げる`
