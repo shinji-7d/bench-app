@@ -228,6 +228,9 @@ const BACKOFF_H=[1, 0.92, 0.88, 0.85, 0.85, 0.85];
 /* 自宅の可変ダンベル（実在する重量のみ） */
 const HOME=[2.5,3.5,4.5,5.5,6.5,8,9,10,11.5,13.5,16,18,20.5,22.5,24];
 /* ジムのダンベル（10kgまで1kg刻み、10kg超は2kg刻み） */
+/* VALX GYMのレッグプレス。90kgのピンが壊れていて挿せないので階段から外す。
+   直ったら 90 を戻す。 */
+const LEGP=[20,30,40,50,60,70,80,100,110,120,130,140,150,160,170,180,190,200];
 const GYMDB=[1,2,3,4,5,6,7,8,9,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40];
 
 // week: main[sets,reps,%,rpe] / narrow / pause / acc(補助セット増減) / dl(デロード)
@@ -324,7 +327,7 @@ function buildDay(w, day){
       note:'背もたれ85度。立位でやらない（腰が反る）'});
     push({n:'トライセプス・プッシュダウン',s:S(3,a),r:10,rx:15,unit:5,iso:1,rpe:R(9,dl),rest:60,
       note:'肘を体側で固定'});
-    push({n:'レッグプレス',fin:'legs',s:S(4,a),r:10,rx:15,unit:10,rpe:R(8,dl),rest:120,
+    push({n:'レッグプレス',fin:'legs',steps:LEGP,s:S(4,a),r:10,rx:15,unit:10,rpe:R(8,dl),rest:120,
       imp:'深くしゃがまない。腰に来たら即中止'});
     push({n:'レッグエクステンション',s:S(3,a),r:12,rx:15,unit:5,iso:1,rpe:R(8,dl),rest:75,
       note:'四頭の仕上げ。最後に1秒止めて絞る'});
@@ -354,7 +357,7 @@ function buildDay(w, day){
       note:'木より少し軽く回数を多めに'});
     push({n:'ローイングマシン',s:S(3,a),r:10,rx:12,unit:5,rpe:R(8,dl),rest:90,
       note:'胸パッドに預けるチェストサポートロー。グリップを変えると刺激が変わる'});
-    push({n:'レッグプレス',fin:'legs',s:S(3,a),r:15,rx:20,unit:10,rpe:R(8,dl),rest:120,
+    push({n:'レッグプレス',fin:'legs',steps:LEGP,s:S(3,a),r:15,rx:20,unit:10,rpe:R(8,dl),rest:120,
       imp:'深くしゃがまない。腰に来たら即中止'});
     push({n:'レッグカール',s:S(4,a),r:12,rx:20,unit:5,iso:1,rpe:R(8,dl),rest:60,
       note:'ハム。腰の保険にもなるので飛ばさない'});
@@ -385,7 +388,7 @@ function buildDay(w, day){
   }
   /* 任意：脚の予備（月に行けない週） */
   if(day==='mB'){
-    push({n:'レッグプレス',fin:'legs',s:4,r:10,rx:15,unit:10,rpe:R(8,dl),rest:120,
+    push({n:'レッグプレス',fin:'legs',steps:LEGP,s:4,r:10,rx:15,unit:10,rpe:R(8,dl),rest:120,
       imp:'深くしゃがまない。腰に来たら即中止'});
     push({n:'レッグカール',s:3,r:12,rx:20,unit:5,iso:1,rpe:R(8,dl),rest:60});
     push({n:'レッグエクステンション',s:3,r:12,rx:15,unit:5,iso:1,rpe:R(8,dl),rest:75});
@@ -402,7 +405,7 @@ function testDay(day){
       imp:'13週の答え合わせ。2.5kgずつ上げて、挙がらなくなるまで。必ず補助者をつけるかセーフティを張る'});
     push({n:'ラットプルダウン',s:2,r:12,rx:15,unit:5,rpe:6,rest:90,note:'ダウン。軽く血を回して終了'});
   } else if(day==='d4'||day==='mB'){
-    push({n:'レッグプレス',fin:'legs',s:2,r:15,rx:20,unit:10,rpe:6,rest:90,note:'回復優先。追い込まない'});
+    push({n:'レッグプレス',fin:'legs',steps:LEGP,s:2,r:15,rx:20,unit:10,rpe:6,rest:90,note:'回復優先。追い込まない'});
     push({n:'レッグカール',s:2,r:15,rx:20,unit:5,iso:1,rpe:6,rest:60});
   } else if(day==='mA'||day==='mD'){
     push({n:'サイドレイズ',s:2,r:15,rx:20,steps:HOME,iso:1,rpe:6,rest:60});
